@@ -118,9 +118,13 @@ namespace ShutdownTimer
             _cancel.Click += (_, _) => CancelShutdown();
             _cancelExisting.Click += (_, _) => CancelShutdown();
             _github.Click += (_, _) => OpenRepository();
-            _languageButton.Click += (_, _) => _languageMenu.Show(_languageButton, 0, _languageButton.Height);
-            _themeButton.Click += (_, _) => _themeMenu.Show(_themeButton, 0, _themeButton.Height);
+            _languageButton.Click += (_, _) => OpenBelow(_languageMenu, _languageButton);
+            _themeButton.Click += (_, _) => OpenBelow(_themeMenu, _themeButton);
         }
+
+        /// <summary>Opens towards the left, so that the menu stays inside the window.</summary>
+        private static void OpenBelow(ContextMenuStrip menu, Control button) =>
+            menu.Show(button, new Point(button.Width, button.Height), ToolStripDropDownDirection.BelowLeft);
 
         private void BuildMenus()
         {

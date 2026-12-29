@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test tests/ShutdownTimer.Tests -c Release --logger "console;verbosity=normal"
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish ShutdownTimer.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -o artifacts/publish
+
+      - name: Check that the exe is the only file and print its hash
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem artifacts/publish -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'ShutdownTimer.exe') { throw "Unexpected files: $files" }
+          $hash = (Get-FileHash $files[0] -Algorithm SHA256).Hash.ToLower()
+          "ShutdownTimer.exe  size=$($files[0].Length)  sha256=$hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Start the exe and take screenshots
+        shell: pwsh
+        run: ./scripts/capture.ps1 -Exe artifacts/publish/ShutdownTimer.exe -OutDir artifacts/screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShutdownTimer
+          path: artifacts/publish/ShutdownTimer.exe
+          if-no-files-found: error

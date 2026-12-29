@@ -47,6 +47,10 @@ public sealed class FormTests : IDisposable
     });
 
     [Fact]
+    public void TotalHasNoExtraSecondWhileTheClockRuns() => WithForm(new() { Language = "tr", Minutes = 45 }, form =>
+        Assert.Contains(Find<Label>(form), label => label.Text == "45 dk"), () => _now = _now.AddMilliseconds(3));
+
+    [Fact]
     public void ZeroCannotBeScheduled() => WithForm(new() { Language = "tr", Minutes = 0 }, form =>
     {
         AppButton schedule = Button(form, "Kapatmayı kur");
@@ -168,6 +172,11 @@ public sealed class FormTests : IDisposable
 
     private static void AssertFits(Form1 form)
     {
+        foreach (CountdownRing ring in Find<CountdownRing>(form))
+        {
+            int needed = TextRenderer.MeasureText(ring.Text, ring.Font, System.Drawing.Size.Empty, TextFormatFlags.NoPadding).Width;
+            Assert.True(needed <= ring.InnerWidth, $"\"{ring.Text}\" needs {needed}, has {ring.InnerWidth}");
+        }
         foreach (Label label in Find<Label>(form))
         {
             System.Drawing.Size needed = TextRenderer.MeasureText(label.Text, label.Font, new(label.Width, int.MaxValue), TextFormatFlags.WordBreak);
@@ -179,7 +188,7 @@ public sealed class FormTests : IDisposable
         }
     }
 
-    private void WithForm(AppSettings settings, Action<Form1> test)
+    private void WithForm(AppSettings settings, Action<Form1> test, Func<DateTimeOffset>? clock = null)
     {
         Assert.True(Store.Save(settings));
         Exception? failure = null;
@@ -187,7 +196,7 @@ public sealed class FormTests : IDisposable
         {
             try
             {
-                using var form = new Form1(_windows, Store, () => _now);
+                using var form = new Form1(_windows, Store, clock ?? (() => _now));
                 form.Show();
                 Application.DoEvents();
                 test(form);

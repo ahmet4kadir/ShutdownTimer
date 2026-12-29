@@ -97,9 +97,8 @@ namespace ShutdownTimer
         }
 
         /// <summary>The moment the current input stands for, or null if no time has been entered.</summary>
-        private DateTimeOffset? Target()
+        private DateTimeOffset? Target(DateTimeOffset now)
         {
-            DateTimeOffset now = _now();
             if (_settings.Mode == TimerMode.Clock) return Schedule.NextOccurrence(now, _clockHour.Value, _clockMinute.Value);
             int total = Schedule.TotalSeconds(_hours.Value, _minutes.Value, _seconds.Value);
             return total > 0 ? now.AddSeconds(total) : null;
@@ -107,7 +106,7 @@ namespace ShutdownTimer
 
         private void ScheduleShutdown()
         {
-            if (Target() is null) return;
+            if (Target(_now()) is null) return;
 
             ShutdownResult result = ScheduleTarget(out DateTimeOffset target);
             if (result.Status == ShutdownStatus.AlreadyScheduled)
@@ -139,8 +138,9 @@ namespace ShutdownTimer
         private ShutdownResult ScheduleTarget(out DateTimeOffset target)
         {
             // Computed anew for each attempt, because the question about replacing can stay open for a while.
-            target = Target()!.Value;
-            return _shutdown.Schedule(Math.Max(1, Schedule.SecondsUntil(_now(), target)));
+            DateTimeOffset now = _now();
+            target = Target(now)!.Value;
+            return _shutdown.Schedule(Schedule.SecondsUntil(now, target));
         }
 
         private void CancelShutdown()
@@ -230,6 +230,12 @@ namespace ShutdownTimer
             _status = text;
             _statusKind = kind;
             RefreshStatus();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (!IsScheduled) (_settings.Mode == TimerMode.Duration ? _hours : _clockHour).Input.Focus();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

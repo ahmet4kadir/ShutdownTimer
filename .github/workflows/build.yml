@@ -50,6 +50,40 @@ jobs:
           path: artifacts/publish/ShutdownTimer.exe
           if-no-files-found: error
 
+  # Replaces the exe of the existing "executable" release when a commit on main contains [release].
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: executable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ShutdownTimer
+          path: exe
+      - name: Keep the v1.0.0 exe under its own name
+        run: |
+          id=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '
+            .assets | if any(.name == "ShutdownTimer-v1.0.0.exe") then empty else .[] | select(.name == "ShutdownTimer.exe") | .id end')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GH_REPO/releases/assets/$id" -f name=ShutdownTimer-v1.0.0.exe --jq .name; fi
+      - name: Upload the new exe and the notes
+        run: |
+          gh release upload "$TAG" exe/ShutdownTimer.exe --clobber
+          gh release edit "$TAG" --title v2.0.0 --notes-file docs/release-notes.md
+      - name: Download it again and compare
+        run: |
+          gh release download "$TAG" --pattern ShutdownTimer.exe --dir released
+          stat -c '%n size=%s' exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          sha256sum exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          cmp exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.size)"'
+
   # Refreshes the pictures of the README when a commit message contains [screenshots].
   screenshots:
     needs: build

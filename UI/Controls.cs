@@ -46,6 +46,9 @@ namespace ShutdownTimer.UI
         public string Icon { get; init; } = "";
 
         [DefaultValue(false)]
+        public bool AlignRight { get; init; }
+
+        [DefaultValue(false)]
         public bool Selected
         {
             get => _selected;
@@ -92,7 +95,7 @@ namespace ShutdownTimer.UI
                 Drawing.FillRound(g, ring, this.Dp(6), fill, text, this.Dp(2));
             }
 
-            int left = Math.Max(this.Dp(4), (Width - ContentWidth()) / 2);
+            int left = Math.Max(this.Dp(4), AlignRight ? Width - ContentWidth() - this.Dp(6) : (Width - ContentWidth()) / 2);
             const TextFormatFlags Middle = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             if (Icon.Length > 0)
             {
@@ -275,6 +278,9 @@ namespace ShutdownTimer.UI
             AccessibleRole = AccessibleRole.StaticText;
         }
 
+        /// <summary>Space inside the ring that the time may take.</summary>
+        internal int InnerWidth => Math.Min(Width, Height) - this.Dp(2 * 12 + 2 + 16);
+
         public void Display(string time, string caption, double fraction)
         {
             fraction = Math.Clamp(fraction, 0, 1);
@@ -304,7 +310,7 @@ namespace ShutdownTimer.UI
             }
 
             const TextFormatFlags Center = TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-            using var small = new Font(Drawing.TextFont, Font.SizeInPoints * 0.38F);
+            using var small = new Font(Drawing.TextFont, Font.SizeInPoints * 0.42F);
             int middle = Height / 2;
             TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, middle + this.Dp(18)), p.Text, Center | TextFormatFlags.Bottom);
             TextRenderer.DrawText(g, _caption, small, new Rectangle(0, middle + this.Dp(20), Width, middle), p.Muted, Center | TextFormatFlags.Top);

@@ -22,7 +22,7 @@ namespace ShutdownTimer
         private readonly AppButton _schedule = new(ButtonKind.Primary) { Icon = "\uE7E8" };
         private readonly AppButton _cancelExisting = new(ButtonKind.Ghost);
         private readonly AppButton _cancel = new(ButtonKind.Danger) { Icon = "\uE711" };
-        private readonly AppButton _github = new(ButtonKind.Ghost);
+        private readonly AppButton _github = new(ButtonKind.Ghost) { AlignRight = true };
 
         private readonly Label _title = NewLabel(ContentAlignment.MiddleLeft);
         private readonly Label _totalCaption = NewLabel(ContentAlignment.MiddleLeft);
@@ -56,7 +56,7 @@ namespace ShutdownTimer
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(440, 580);
+            ClientSize = new Size(440, 550);
             using (Stream icon = typeof(Form1).Assembly.GetManifestResourceStream("app.ico")!) Icon = new Icon(icon);
 
             _title.Font = new Font(Drawing.BoldFont, 11.5F);
@@ -64,7 +64,7 @@ namespace ShutdownTimer
             _activeTarget.Font = new Font(Drawing.BoldFont, 13F);
             _activeHint.Font = _statusLabel.Font = _version.Font = _github.Font = new Font(Drawing.TextFont, 9F);
             _schedule.Font = _cancel.Font = new Font(Drawing.BoldFont, 11.5F);
-            _ring.Font = new Font(Drawing.TextFont, 32F);
+            _ring.Font = new Font(Drawing.TextFont, 27F);
             _version.Text = $"v{Application.ProductVersion}";
 
             TableLayoutPanel header = Grid([Fill, 112, 36], [Fill], _title, _languageButton, _themeButton);
@@ -231,7 +231,7 @@ namespace ShutdownTimer
                 return;
             }
 
-            DateTimeOffset? target = Target();
+            DateTimeOffset? target = Target(now);
             int total = target is { } t ? Schedule.SecondsUntil(now, t) : 0;
             _totalValue.Text = _texts.Duration(total);
             _targetValue.Text = target is { } moment ? _texts.Moment(now, moment) : "–";

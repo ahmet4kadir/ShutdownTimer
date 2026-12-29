@@ -1,5 +1,7 @@
 [Oo]bj/
 [Bb]in/
+artifacts/
+TestResults/
 
 *.suo
 *.user

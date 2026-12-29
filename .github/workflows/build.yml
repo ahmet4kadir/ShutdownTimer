@@ -1,0 +1,105 @@
+name: Build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        run: dotnet test tests/ShutdownTimer.Tests -c Release --logger "console;verbosity=normal"
+
+      - name: Publish single-file exe
+        run: >
+          dotnet publish ShutdownTimer.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -o artifacts/publish
+
+      - name: Check that the exe is the only file and print its hash
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem artifacts/publish -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'ShutdownTimer.exe') { throw "Unexpected files: $files" }
+          $hash = (Get-FileHash $files[0] -Algorithm SHA256).Hash.ToLower()
+          "ShutdownTimer.exe  size=$($files[0].Length)  sha256=$hash" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Start the exe and take screenshots
+        shell: pwsh
+        run: ./scripts/capture.ps1 -Exe artifacts/publish/ShutdownTimer.exe -OutDir artifacts/screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShutdownTimer
+          path: artifacts/publish/ShutdownTimer.exe
+          if-no-files-found: error
+
+  # Replaces the exe of the existing "executable" release when a commit on main contains [release].
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: executable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ShutdownTimer
+          path: exe
+      - name: Keep the v1.0.0 exe under its own name
+        run: |
+          id=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '
+            .assets | if any(.name == "ShutdownTimer-v1.0.0.exe") then empty else .[] | select(.name == "ShutdownTimer.exe") | .id end')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GH_REPO/releases/assets/$id" -f name=ShutdownTimer-v1.0.0.exe --jq .name; fi
+      - name: Upload the new exe and the notes
+        run: |
+          gh release upload "$TAG" exe/ShutdownTimer.exe --clobber
+          gh release edit "$TAG" --title v2.0.0 --notes-file docs/release-notes.md
+      - name: Download it again and compare
+        run: |
+          gh release download "$TAG" --pattern ShutdownTimer.exe --dir released
+          stat -c '%n size=%s' exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          sha256sum exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          cmp exe/ShutdownTimer.exe released/ShutdownTimer.exe
+          gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.size)"'
+
+  # Refreshes the pictures of the README when a commit message contains [screenshots].
+  screenshots:
+    needs: build
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[screenshots]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
+      - name: Commit the new pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || { git commit -m "Update screenshots"; git push; }

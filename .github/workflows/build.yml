@@ -49,3 +49,23 @@ jobs:
           name: ShutdownTimer
           path: artifacts/publish/ShutdownTimer.exe
           if-no-files-found: error
+
+  # Refreshes the pictures of the README when a commit message contains [screenshots].
+  screenshots:
+    needs: build
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[screenshots]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
+      - name: Commit the new pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || { git commit -m "Update screenshots"; git push; }

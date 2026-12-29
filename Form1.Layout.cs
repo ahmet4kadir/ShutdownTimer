@@ -59,7 +59,7 @@ namespace ShutdownTimer
             ClientSize = new Size(440, 580);
             using (Stream icon = typeof(Form1).Assembly.GetManifestResourceStream("app.ico")!) Icon = new Icon(icon);
 
-            _title.Font = new Font(Drawing.BoldFont, 13F);
+            _title.Font = new Font(Drawing.BoldFont, 11.5F);
             _totalValue.Font = _targetValue.Font = new Font(Drawing.BoldFont, 10F);
             _activeTarget.Font = new Font(Drawing.BoldFont, 13F);
             _activeHint.Font = _statusLabel.Font = _version.Font = _github.Font = new Font(Drawing.TextFont, 9F);
@@ -67,7 +67,7 @@ namespace ShutdownTimer
             _ring.Font = new Font(Drawing.TextFont, 32F);
             _version.Text = $"v{Application.ProductVersion}";
 
-            TableLayoutPanel header = Grid([Fill, 130, 40], [Fill], _title, _languageButton, _themeButton);
+            TableLayoutPanel header = Grid([Fill, 112, 36], [Fill], _title, _languageButton, _themeButton);
             TableLayoutPanel footer = Grid([Fill, 150], [Fill], _version, _github);
 
             var tabs = Grid([Fill, 8, Fill], [Fill], _durationTab, null, _clockTab);
